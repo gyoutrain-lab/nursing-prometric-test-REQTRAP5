@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCFHS ERROR RESISTANCE SIMULATOR (100 ITEMS)</title>
+    <style>
+        :root { --crimson: #800000; --gold: #b8860b; --dark: #0a0a0a; --gray: #1a1a1a; --text: #e0e0e0; }
+        body { font-family: 'Courier New', Courier, monospace; background: var(--dark); color: var(--text); line-height: 1.6; padding: 20px; }
+        .wrapper { max-width: 900px; margin: auto; border: 2px solid var(--gold); padding: 30px; background: var(--gray); }
+        .warning-header { text-align: center; border-bottom: 2px solid var(--crimson); margin-bottom: 30px; padding-bottom: 10px; }
+        .warning-header h1 { color: var(--crimson); letter-spacing: 3px; margin: 0; }
+        .warning-header p { color: var(--gold); font-weight: bold; font-size: 0.9rem; }
+        .q-card { margin-bottom: 50px; padding: 20px; border-left: 4px solid var(--gold); background: #222; }
+        .vignette { color: #aaa; margin-bottom: 15px; font-style: italic; border-bottom: 1px solid #333; padding-bottom: 10px; }
+        .question { font-weight: bold; font-size: 1.1rem; color: #fff; display: block; margin-bottom: 20px; }
+        .opt { display: block; padding: 12px; margin: 8px 0; background: #111; border: 1px solid #444; cursor: pointer; transition: 0.3s; }
+        .opt:hover { border-color: var(--gold); background: #1a1a1a; }
+        .opt input { margin-right: 15px; accent-color: var(--gold); }
+        .btn-submit { width: 100%; background: var(--crimson); color: white; padding: 20px; border: none; font-size: 1.2rem; cursor: pointer; font-weight: bold; margin-top: 30px; }
+        #transcript { display: none; background: white; color: black; padding: 40px; border: 10px double black; }
+        .result-row { border-bottom: 1px solid #ddd; padding: 15px 0; }
+        .fail-marker { color: #d00; font-weight: bold; text-transform: uppercase; }
+        .pass-marker { color: #008000; font-weight: bold; }
+        .rationale { font-size: 0.85rem; background: #f0f0f0; padding: 10px; margin-top: 5px; border-left: 3px solid var(--crimson); }
+        .footer-note { text-align: center; color: var(--gold); margin-top: 20px; font-size: 0.8rem; border-top: 1px dashed var(--gold); padding-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="exam-view" class="wrapper">
+    <div class="warning-header">
+        <h1>PROMETRIC SAFETY FILTER</h1>
+        <p>LEVEL 4: ERROR RESISTANCE & TRAP DETECTION (100 ITEMS)</p>
+    </div>
+
+    <div style="background: #000; padding: 15px; margin-bottom: 30px; border: 1px dashed var(--gold);">
+        <label style="color:var(--gold)">CANDIDATE IDENTIFICATION:</label><br>
+        <input type="text" id="candidate" style="width:100%; background:transparent; border:none; border-bottom:1px solid var(--gold); color:white; font-size:1.2rem; outline:none;" placeholder="Enter Name...">
+    </div>
+
+    <div id="quiz-mount"></div>
+    
+    <button class="btn-submit" onclick="analyzePerformance()">PROCESS TRANSCRIPT</button>
+</div>
+
+<div id="transcript" class="wrapper">
+    <div class="warning-header">
+        <h1 style="color: #000;">PERFORMANCE TRANSCRIPT</h1>
+        <p style="color: #333;">Saudi Commission for Health Specialties | Level 4 Evaluator</p>
+    </div>
+    <div id="meta-data" style="background: #f9f9f9; padding: 20px; border: 1px solid #000; margin-bottom: 30px; font-family: monospace;"></div>
+    <div id="analysis-results"></div>
+    <button class="btn-submit" style="background: #000;" onclick="window.print()">PRINT OFFICIAL RECORD</button>
+    <button class="btn-submit" style="background: #444; margin-top: 10px;" onclick="location.reload()">RETAKE SIMULATION</button>
+</div>
+
+<script>
+const questions = [
+    // 1-10 (Bases on previous history)
+  {
+        v: "A patient with septic shock is on high-dose Vasopressin. The nurse notes the patient's toes are becoming mottled and cold, while the MAP is 68 mmHg.",
+        q: "Which 'Ethical-Clinical' priority should the nurse address?",
+        o: ["Discuss the risk of peripheral ischemia with the provider to balance titration", "Increase the dose to ensure vital organ perfusion is maintained", "Apply warm blankets to the feet to improve local circulation", "Document the findings and reassess in 4 hours"],
+        a: 0, r: "Vasopressors prioritize the core but can cause limb necrosis; balancing 'Life vs. Limb' (Governance) is a critical nursing advocacy role."
+    },
+    {
+        v: "A patient 12 hours post-CABG has a sudden drop in chest tube output from 100mL/hr to 0mL/hr, followed by muffled heart sounds and tachycardia.",
+        q: "Which 'Stability First' action is most urgent?",
+        o: ["Check the tubing for kinks or clots and notify the surgeon for suspected tamponade", "Milk the chest tube vigorously to restart drainage", "Increase the suction on the pleur-evac system", "Administer a fluid bolus to treat the tachycardia"],
+        a: 0, r: "Sudden cessation of drainage (Safety) often indicates an internal obstruction leading to Cardiac Tamponade."
+    },
+    {
+        v: "A patient with a traumatic brain injury (TBI) has an ICP of 22 mmHg. The nurse notes the patient is 'bucking' the ventilator.",
+        q: "Which 'Safety Trap' must be avoided first?",
+        o: ["Ensure the patient is adequately sedated before adjusting ventilator settings", "Increase the PEEP to improve oxygenation", "Suction the patient immediately to clear the airway", "Restrain the patient's hands to prevent extubation"],
+        a: 0, r: "Agitation/Bucking increases intrathoracic pressure, which further spikes ICP; sedation (Action) is the priority to stabilize the brain."
+    },
+    {
+        v: "A patient in the ICU is receiving a neuromuscular blocking agent (Pancuronium).",
+        q: "Which 'Patient Advocacy' tool is mandatory to prevent awareness during paralysis?",
+        o: ["Bispectral Index (BIS) monitoring or Train-of-Four (TOF)", "Routine assessment of the Glasgow Coma Scale", "Checking the patient's pupillary light reflex", "Asking the patient to blink if they can hear you"],
+        a: 0, r: "Paralyzed patients must be monitored for sedation depth (Safety) to prevent the horror of 'waking paralysis'."
+    },
+    {
+        v: "A patient is admitted with HELLP syndrome at 32 weeks gestation. The nurse notes epigastric pain and a headache.",
+        q: "Which 'Risk Management' outcome is the nurse preventing?",
+        o: ["Liver rupture and seizures", "Preterm labor", "Gestational diabetes", "Urinary tract infection"],
+        a: 0, r: "Epigastric pain in HELLP (Safety) indicates liver capsule distension, a precursor to lethal hepatic rupture."
+    },
+    {
+        v: "A nurse is caring for a patient with a massive GI bleed who is receiving an uncrossmatched 'Emergency Release' blood transfusion.",
+        q: "Which blood type will the nurse expect to receive from the lab?",
+        o: ["O-Negative", "O-Positive", "AB-Positive", "Type-specific but uncrossmatched"],
+        a: 0, r: "O-Negative is the universal donor (Safety) used when there is no time for crossmatching."
+    },
+    {
+        v: "A patient with ARDS is placed in the 'Prone Position' for 16 hours a day.",
+        q: "Which 'Safety Assessment' is prioritized in this position?",
+        o: ["Skin integrity of the face, chest, and knees", "Checking for bowel sounds", "Monitoring for pedal pulses", "Auscultating the heart sounds"],
+        a: 0, r: "Proning (Action) creates extreme pressure on ventral bony prominences; skin breakdown is a major complication."
+    },
+    {
+        v: "A patient with an acute MI suddenly develops a loud holosystolic murmur at the apex and signs of pulmonary edema.",
+        q: "Which 'Vascular Trap' is suspected?",
+        o: ["Acute Mitral Valve regurgitation due to papillary muscle rupture", "Normal recovery phase of an inferior MI", "Development of a pericardial friction rub", "Right ventricular failure"],
+        a: 0, r: "Papillary muscle rupture (Safety) is a lethal post-MI complication requiring immediate surgical consult."
+    },
+    {
+        v: "A patient with DKA is on an insulin drip. The glucose drops from 500 mg/dL to 250 mg/dL in two hours.",
+        q: "What is the nurse's 'First Safe Step' regarding IV fluids?",
+        o: ["Add Dextrose (D5NS) to the infusion to prevent cerebral edema", "Stop the insulin drip immediately", "Increase the rate of Normal Saline", "Administer a bolus of Sodium Bicarbonate"],
+        a: 0, r: "Dropping glucose too fast (Safety) shifts fluid into brain cells; adding dextrose prevents rapid osmolarity changes."
+    },
+    {
+        v: "A nurse is preparing to transport a patient with an ICP monitor to the CT scan.",
+        q: "Which 'Safety Protocol' must be strictly followed?",
+        o: ["Maintain the transducer at the level of the Foramen of Monro (Tragus of the ear)", "Clamp the drain during the entire transport", "Zero the monitor while the patient is moving", "Lower the head of the bed to flat for transport"],
+        a: 0, r: "Leveling (Action) is essential for accurate ICP readings; incorrect leveling leads to dangerous treatment decisions."
+    },
+    {
+        v: "A patient is receiving a highly vesicant chemotherapy agent through a peripheral IV.",
+        q: "Which 'Nurse Vigilance' action is most important?",
+        o: ["Checking for blood return every 5-10 minutes during administration", "Applying a warm compress throughout the infusion", "Diluting the medication in 1 liter of fluid", "Taping the site so the needle cannot be seen"],
+        a: 0, r: "Vesicants cause necrosis (Unsafe). Frequent checking for blood return is the gold standard for peripheral safety."
+    },
+    {
+        v: "A patient with a suspected AAA (Abdominal Aortic Anuerysm) reports sudden, 'tearing' back pain.",
+        q: "Which 'Vital Sign' is the most critical to control immediately?",
+        o: ["Systolic Blood Pressure (keep between 100-120 mmHg)", "Oxygen Saturation (keep > 98%)", "Heart Rate (keep > 100 bpm)", "Respiratory Rate (keep < 12/min)"],
+        a: 0, r: "Tight BP control (Safety) prevents the shearing force that causes the aneurysm to rupture."
+    },
+    {
+        v: "A nurse finds a patient with an altered LOC and a 'fruity' breath odor. The blood gas shows a pH of 7.1.",
+        q: "Which 'Metabolic Trap' is the patient in?",
+        o: ["Metabolic Acidosis (DKA)", "Respiratory Alkalosis (Anxiety)", "Metabolic Alkalosis (Vomiting)", "Respiratory Acidosis (COPD)"],
+        a: 0, r: "Ketone production (Safety) results in metabolic acidosis with a characteristic fruity odor."
+    },
+    {
+        v: "A patient is post-kidney transplant and is taking Cyclosporine.",
+        q: "Which 'Food Interaction' must the patient avoid to prevent toxicity?",
+        o: ["Grapefruit and grapefruit juice", "Leafy green vegetables", "Aged cheeses and red wine", "Milk and dairy products"],
+        a: 0, r: "Grapefruit inhibits the enzyme that metabolizes Cyclosporine (Safety), leading to dangerously high drug levels."
+    },
+    {
+        v: "A patient with a pulmonary artery catheter has a CVP (Central Venous Pressure) of 1 mmHg.",
+        q: "What is the 'Clinical Inference'?",
+        o: ["The patient is severely volume depleted (Hypovolemia)", "The patient is in right-sided heart failure", "The patient has fluid volume overload", "The catheter is kinked and reading incorrectly"],
+        a: 0, r: "Normal CVP is 2-8 mmHg. A low reading (Safety) is a clear sign of inadequate preload/dehydration."
+    },
+    {
+        v: "A nurse is caring for a patient with 'Thyroid Storm'. The provider orders Propranolol.",
+        q: "What is the 'Therapeutic Purpose' of this beta-blocker in this emergency?",
+        o: ["To block the peripheral effects of excess thyroid hormone (tachycardia/tremor)", "To increase the production of TSH", "To treat a secondary infection", "To sedate the patient for better rest"],
+        a: 0, r: "Beta-blockers (Action) control the life-threatening sympathetic overactivity seen in Thyroid Storm."
+    },
+    {
+        v: "A patient with an open pneumothorax (sucking chest wound) has a dressing applied.",
+        q: "The nurse notes the patient is developing tracheal deviation and absent breath sounds on the affected side.",
+        q: "What is the 'First Safe Step'?",
+        o: ["Remove one side of the occlusive dressing immediately", "Apply more tape to ensure the dressing is airtight", "Prepare for emergency intubation", "Document the tracheal shift as a normal finding"],
+        a: 0, r: "A completely occlusive dressing can cause a Tension Pneumothorax (Safety). Venting the dressing is life-saving."
+    },
+    {
+        v: "A patient with end-stage liver disease has an ammonia level of 150 µmol/L and is obtunded.",
+        q: "Which 'Medical Strategy' is prioritized to clear the toxin?",
+        o: ["Lactulose titration to achieve 2-3 soft stools per day", "Administration of high-protein nutritional shakes", "Immediate hemodialysis", "IV Saline boluses at 200mL/hr"],
+        a: 0, r: "Lactulose (Action) traps ammonia in the gut and expels it; success is measured by bowel movements."
+    },
+    {
+        v: "A patient is 1-hour post-liver biopsy. The nurse finds the patient tachycardic and the BP is dropping.",
+        q: "Which 'Positioning Strategy' should have been enforced?",
+        o: ["Right-side lying to provide pressure to the liver site", "Left-side lying to promote bile drainage", "Trendelenburg to increase cerebral blood flow", "High-Fowler's to aid respiration"],
+        a: 0, r: "The liver is highly vascular (Safety). Right-side positioning uses gravity to tamponade potential bleeding."
+    },
+    {
+        v: "A patient is receiving a high-dose infusion of Nitroglycerin.",
+        q: "Which 'Safety Limitation' must the nurse monitor for?",
+        o: ["Severe hypotension and reflex tachycardia", "Development of a dry, hacking cough", "Extreme hypertension and bradycardia", "Acute renal failure"],
+        a: 0, r: "Nitro is a potent vasodilator (Safety); rapid BP drops are the primary risk."
+    },
+  {
+        v: "A patient with an acute exacerbation of Myasthenia Gravis (Myasthenic Crisis) is experiencing worsening respiratory effort.",
+        q: "Which 'Diagnostic Trap' distinguishes a Myasthenic Crisis from a Cholinergic Crisis?",
+        o: ["Improvement in muscle strength after a Tensilon (Edrophonium) test", "A decrease in heart rate and increased salivation", "Total resolution of symptoms with deep breathing exercises", "An increase in blood pressure and pupillary dilation"],
+        a: 0, r: "Tensilon improves Myasthenic Crisis (not enough med) but worsens Cholinergic Crisis (too much med); this is a critical 'Safety Filter' before treatment."
+    },
+    {
+        v: "A nurse is caring for a patient with an EVD (External Ventricular Drain). The nurse notes the CSF in the tubing has changed from straw-colored to cloudy/turbid.",
+        q: "Which 'Risk Management' action is the priority?",
+        o: ["Notify the neurosurgeon and prepare for a CSF culture for suspected ventriculitis", "Increase the height of the drain to slow the output", "Flush the line with sterile saline to clear the turbidity", "Document the change as a normal post-surgical progression"],
+        a: 0, r: "Cloudy CSF (Safety) is a hallmark sign of infection in an invasive brain drain and requires immediate medical intervention."
+    },
+    {
+        v: "A patient with Acute Respiratory Distress Syndrome (ARDS) is being managed with 'Permissive Hypercapnia'.",
+        q: "What is the 'Therapeutic Logic' behind allowing a higher-than-normal PaCO2?",
+        o: ["To minimize ventilator-induced lung injury (VILI) by using lower tidal volumes", "To increase the oxygen-carrying capacity of the hemoglobin", "To reduce the patient's drive to breathe and promote rest", "To prevent metabolic alkalosis from developing"],
+        a: 0, r: "Permissive hypercapnia (Action) allows the pH to drop slightly to avoid the high pressures/volumes that cause barotrauma."
+    },
+    {
+        v: "A patient is admitted with 'Compartment Syndrome' in the lower leg following a crush injury. The nurse cannot palpate a pedal pulse.",
+        q: "Which 'Safety Action' is strictly contraindicated?",
+        o: ["Elevating the affected leg above the level of the heart", "Keeping the leg at heart level to maintain arterial pressure", "Preparing the patient for an emergency fasciotomy", "Removing any restrictive dressings or casts"],
+        a: 0, r: "Elevating the limb (Unsafe) reduces arterial inflow, worsening the ischemia in Compartment Syndrome. The limb should stay at heart level."
+    },
+    {
+        v: "A patient with a subarachnoid hemorrhage (SAH) is prescribed Nimodipine.",
+        q: "What is the 'Safety Rationale' for this specific calcium channel blocker?",
+        o: ["To prevent cerebral vasospasm and secondary ischemic stroke", "To lower the systemic blood pressure to 90/60 mmHg", "To prevent seizures during the acute phase", "To reduce the production of cerebrospinal fluid"],
+        a: 0, r: "Vasospasm (Safety) is a lethal complication after SAH; Nimodipine is specifically indicated to protect cerebral blood flow."
+    },
+    {
+        v: "A nurse is monitoring a patient receiving a massive blood transfusion (10 units in 2 hours).",
+        q: "Which 'Electrolyte Trap' is the nurse most concerned about?",
+        o: ["Hypocalcemia due to citrate binding", "Hypernatremia from the preservative", "Hypokalemia from cell washing", "Hypermagnesemia from the donor blood"],
+        a: 0, r: "Citrate in stored blood binds to the patient's calcium (Safety), leading to tremors, tetany, and cardiac arrhythmias."
+    },
+    {
+        v: "A patient with a permanent cardiac pacemaker is scheduled for an elective surgery using electrocautery.",
+        q: "Which 'Nurse Vigilance' step is required to ensure pacemaker safety?",
+        o: ["Ensure a magnet is available at the bedside to switch the pacemaker to a fixed rate", "Inform the surgeon to use unipolar cautery only", "Disconnect the pacemaker leads during the surgery", "Place the grounding pad directly over the pacemaker generator"],
+        a: 0, r: "Electrocautery can interfere with sensing; a magnet (Action) forces the pacemaker into a safe, non-sensing (fixed) mode."
+    },
+    {
+        v: "A patient is in 'Status Epilepticus' and has received two doses of IV Lorazepam without cessation of seizure activity.",
+        q: "Which 'Second-Line' medication should the nurse prepare next?",
+        o: ["Phenytoin or Fosphenytoin", "Oral Diazepam", "IV Morphine Sulfate", "Intramuscular Glucagon"],
+        a: 0, r: "Once benzodiazepines fail, long-acting anticonvulsants (Safety) like Phenytoin are required to stabilize the brain's electrical activity."
+    },
+    {
+        v: "A patient with an acute MI is found with a BP of 80/40, cold/clammy skin, and crackles in all lung fields.",
+        q: "Which 'Hemodynamic State' is suspected?",
+        o: ["Cardiogenic Shock", "Anaphylactic Shock", "Hypovolemic Shock", "Neurogenic Shock"],
+        a: 0, r: "The 'Pump Failure' (Safety) leads to low CO and pulmonary congestion, the defining features of cardiogenic shock."
+    },
+    {
+        v: "A patient is receiving 'Intra-Aortic Balloon Pump' (IABP) therapy.",
+        q: "The nurse notes sudden blood in the IABP tubing. What is the priority action?",
+        o: ["Stop the pump and notify the surgeon for suspected balloon rupture", "Increase the inflation volume to clear the blood", "Flush the tubing with heparinized saline", "Document the finding and re-level the transducer"],
+        a: 0, r: "Blood in the lines (Safety) indicates the balloon has perforated; continuing to pump can cause a lethal gas embolism."
+    },
+    {
+        v: "A patient with a pulmonary artery catheter has a 'Damped' pressure waveform that does not improve with flushing.",
+        q: "Which 'Troubleshooting' step is most appropriate?",
+        o: ["Check for air bubbles in the transducer or a kink in the tubing", "Increase the pressure in the flush bag to 400 mmHg", "Assume the catheter is in the 'wedge' position permanently", "Zero the monitor again while the patient is sitting up"],
+        a: 0, r: "Air bubbles or kinks (Action) are the most common causes of waveform damping; accurate data is vital for safety."
+    },
+    {
+        v: "A patient with severe pre-eclampsia is receiving Magnesium Sulfate. The nurse notes a 'Loss of Patellar Reflexes'.",
+        q: "What is the nurse's 'Immediate Priority'?",
+        o: ["Stop the infusion and notify the provider of suspected toxicity", "Increase the infusion rate to reach a therapeutic level", "Check the patient's blood pressure immediately", "Administer a dose of Furosemide"],
+        a: 0, r: "Loss of DTRs (Safety) is the first sign of Magnesium toxicity, preceding respiratory and cardiac arrest."
+    },
+    {
+        v: "A patient with Acute Pancreatitis develops sudden shortness of breath and a chest X-ray shows 'Ground Glass' opacities (ARDS).",
+        q: "Why does pancreatitis lead to lung injury?",
+        o: ["Release of systemic inflammatory enzymes (phospholipase A2) that destroy lung surfactant", "Fluid overload from over-aggressive resuscitation", "Aspiration of gastric contents during pain episodes", "Development of a secondary hospital-acquired pneumonia"],
+        a: 0, r: "Systemic enzymes (Safety) in pancreatitis cause severe endothelial damage in the lungs, leading to ARDS."
+    },
+    {
+        v: "A patient post-carotid endarterectomy has a GCS of 15 but develops a rapidly expanding hematoma in the neck.",
+        q: "Which 'Airway Trap' is the nurse preventing?",
+        o: ["Tracheal compression and acute airway occlusion", "Internal carotid artery thrombosis", "Infection of the surgical site", "Damage to the vagus nerve"],
+        a: 0, r: "Neck hematomas (Safety) can compress the trachea within minutes; this is a high-priority surgical emergency."
+    },
+    {
+        v: "A patient with an abdominal aortic aneurysm (AAA) repair has lost pulses in the right foot 4 hours post-op.",
+        q: "Which 'Vascular Event' is suspected?",
+        o: ["Graft occlusion or distal embolization", "Normal post-operative vasospasm", "Development of deep vein thrombosis", "Venous insufficiency due to immobility"],
+        a: 0, r: "Loss of pulses (Safety) after aortic surgery indicates the graft is blocked or a clot has moved downstream."
+    },
+    {
+        v: "A patient is receiving TPN through a central line. The bag is nearly empty, and the new bag will not arrive for 30 minutes.",
+        q: "Which 'Safety Replacement' fluid is correct?",
+        o: ["10% Dextrose in Water (D10W)", "0.9% Normal Saline", "Lactated Ringer's", "5% Dextrose in Water (D5W)"],
+        a: 0, r: "TPN contains high glucose; stopping it suddenly causes rebound hypoglycemia. D10W (Action) maintains the blood sugar."
+    },
+    {
+        v: "A nurse is caring for a patient with 'Autonomic Dysreflexia'.",
+        q: "The nurse has sat the patient up and loosened the clothing. What is the next assessment?",
+        o: ["Check the urinary catheter for kinks or a full bladder", "Perform a digital rectal exam immediately", "Assess the patient for a possible skin pressure ulcer", "Administer the PRN antihypertensive medication"],
+        a: 0, r: "Bladder distension is the most common trigger (Safety). Checking the catheter is the primary assessment 'First Step'."
+    },
+    {
+        v: "A patient with a traumatic chest injury has a chest tube. The nurse notes 'Tidaling' in the water-seal chamber has stopped.",
+        q: "Which 'Inference' is most likely if the patient's lung sounds are clear?",
+        o: ["The lung has fully re-expanded", "There is a massive air leak in the system", "The tube is kinked or the patient is lying on it", "The suction is set at the wrong level"],
+        a: 0, r: "Tidaling stops when the lung is re-expanded (Safety) OR if there is an obstruction. Clear breath sounds support re-expansion."
+    },
+    {
+        v: "A patient is admitted with 'Thyroid Storm' (Thyrotoxic Crisis).",
+        q: "Which 'Safety Intervention' helps block the peripheral conversion of T4 to the more active T3?",
+        o: ["Administration of high-dose corticosteroids (e.g., Dexamethasone)", "Giving oral Iodine solutions (Lugol's)", "Cooling the patient with an ice blanket", "Increasing the rate of IV fluids"],
+        a: 0, r: "Steroids (Action) are used in crisis to inhibit T4 to T3 conversion and treat potential adrenal insufficiency."
+    },
+    {
+        v: "A nurse is monitoring a patient with a Swan-Ganz catheter. The waveform suddenly shows a 'Wedge' pattern (PAOP) without the balloon being inflated.",
+        q: "What is the 'Safety Priority'?",
+        o: ["Notify the provider for suspected catheter migration/permanent wedging", "Inflate the balloon further to see if the waveform changes", "Withdraw the catheter 10cm immediately without an order", "Turn the patient to the left side to dislodge the tip"],
+        a: 0, r: "Permanent wedging (Safety) can cause pulmonary infarction. The catheter must be repositioned by a qualified provider."
+    },
+    {
+        v: "A patient with end-stage liver disease has developed a 'Flapping Tremor' (Asterixis) and profound confusion.",
+        q: "Which 'Metabolic Strategy' is the treatment of choice?",
+        o: ["Titrating Lactulose to achieve 2-3 soft stools per day", "Administering high-protein enteral nutrition", "Restricting all dietary carbohydrates", "Administering IV benzodiazepines for agitation"],
+        a: 0, r: "Lactulose (Action) reduces ammonia levels, the root cause of hepatic encephalopathy and asterixis."
+    },
+    {
+        v: "A patient is receiving an infusion of Nitroprusside for a hypertensive emergency.",
+        q: "Which 'Toxic Accumulation' should the nurse monitor for after 48 hours of therapy?",
+        o: ["Thiocyanate (Cyanide) poisoning", "Magnesium toxicity", "Acute renal failure", "Metabolic alkalosis"],
+        a: 0, r: "Nitroprusside breakdown releases cyanide (Safety). Monitoring thiocyanate levels is mandatory for prolonged use."
+    },
+    {
+        v: "A patient with a fracture of the pelvis is at high risk for a 'Fat Embolism'.",
+        q: "Which 'Clinical Triad' confirms this complication?",
+        o: ["Hypoxemia, neurological changes, and petechial rash", "Hypertension, bradycardia, and irregular respirations", "Fever, tachycardia, and right upper quadrant pain", "Hypotension, muffled heart sounds, and JVD"],
+        a: 0, r: "The classic triad (Safety) of Fat Embolism Syndrome includes respiratory distress, confusion, and petechiae on the chest/neck."
+    },
+    {
+        v: "A nurse is caring for a patient on a ventilator who is fighting the machine (Asynchrony).",
+        q: "What is the priority nursing action to ensure 'Safe Oxygenation'?",
+        o: ["Assess the patient's sedation level and clear the airway", "Increase the pressure support setting immediately", "Disconnect the patient and use a manual resuscitation bag", "Increase the Fio2 to 100% and wait for the patient to calm down"],
+        a: 0, r: "Asynchrony (Safety) is often caused by pain, agitation, or secretions. Addressing the patient's needs is the first step."
+    },
+    {
+        v: "A patient with heart failure is receiving Dobutamine.",
+        q: "What is the 'Primary Therapeutic Effect' of this medication?",
+        o: ["Increased myocardial contractility (Inotropy)", "Systemic vasoconstriction to increase BP", "Reduction in heart rate to allow for filling", "Bronchodilation for better oxygen exchange"],
+        a: 0, r: "Dobutamine (Action) is a positive inotrope, used to improve cardiac output without significantly increasing heart rate."
+    },
+    {
+        v: "A patient post-op following a carotid endarterectomy has a BP of 180/95.",
+        q: "Why is 'Strict Blood Pressure Control' the highest priority?",
+        o: ["To prevent Hyperperfusion Syndrome and cerebral hemorrhage", "To reduce the risk of surgical site infection", "To prevent deep vein thrombosis in the legs", "To improve the patient's comfort and sleep"],
+        a: 0, r: "High BP after carotid surgery (Safety) can overwhelm the brain's auto-regulation, leading to a fatal bleed."
+    },
+    {
+        v: "A patient is receiving IV Heparin. The aPTT is 120 seconds (Control: 30s).",
+        q: "What is the nurse's 'Risk Management' action?",
+        o: ["Hold the infusion and prepare Protamine Sulfate if ordered", "Increase the rate to reach a therapeutic target", "Continue the infusion and recheck in 12 hours", "Administer a dose of Vitamin K immediately"],
+        a: 0, r: "An aPTT > 3x the control (Unsafe) indicates a high risk of hemorrhage. Stopping the drug and using the antidote is the protocol."
+    },
+    {
+        v: "A patient with an acute ST-elevation MI (STEMI) is being prepared for the Cath Lab.",
+        q: "Which 'Safety Question' is most important regarding the contrast dye?",
+        o: ["'Do you have an allergy to iodine or shellfish?'", "'When was the last time you ate or drank?'", "'Do you have a history of high blood pressure?'", "'Are you afraid of small, enclosed spaces?'"],
+        a: 0, r: "Contrast dye contains iodine (Safety). An allergy can cause anaphylaxis during the procedure."
+    },
+    {
+        v: "A patient is admitted with 'Neurogenic Shock' following a T2 spinal cord injury.",
+        q: "Which 'Vitals Pattern' is expected?",
+        o: ["Hypotension and Bradycardia", "Hypotension and Tachycardia", "Hypertension and Bradycardia", "Hypertension and Tachycardia"],
+        a: 0, r: "Neurogenic shock (Safety) causes loss of sympathetic tone, leading to low BP and a slow heart rate (unique among shocks)."
+    },
+    {
+        v: "A nurse is caring for a patient who has just returned from a Bronchoscopy.",
+        q: "Which 'Safety Check' is mandatory before providing oral fluids?",
+        o: ["Assessing the return of the gag reflex", "Monitoring the patient's blood pressure", "Checking the surgical site for drainage", "Auscultating the bowel sounds"],
+        a: 0, r: "The throat is numbed during bronchoscopy (Safety). Fluids before the gag reflex returns will lead to aspiration."
+    },
+    {
+        v: "A patient with a traumatic injury is receiving a rapid infusion of cold blood products. The nurse notes the ECG shows a widening QRS and a prolonged QT interval.",
+        q: "Which 'Stability' intervention is most likely needed?",
+        o: ["Administration of IV Calcium Gluconate and warming the blood", "Increasing the rate of the blood transfusion", "Administering a dose of IV Furosemide", "Preparing for immediate synchronized cardioversion"],
+        a: 0, r: "Hypocalcemia (from citrate in blood) and hypothermia (from cold blood) both cause ECG changes and cardiac instability (Safety)."
+    },
+    {
+        v: "A patient in the ICU with a 'Swan-Ganz' catheter has a Pulmonary Artery Pressure (PAP) of 45/25 mmHg.",
+        q: "Which 'Clinical Condition' does this finding support?",
+        o: ["Pulmonary Hypertension or Pulmonary Embolism", "Fluid volume deficit and dehydration", "Mitral valve stenosis only", "Right-to-left shunting in the heart"],
+        a: 0, r: "Elevated PAP (Safety) indicates resistance in the pulmonary vasculature, common in PE or chronic lung disease."
+    },
+    {
+        v: "A nurse is caring for a patient with 'Pheochromocytoma' who is scheduled for surgery.",
+        q: "Which 'Safety Precaution' is vital during the physical assessment?",
+        o: ["Avoid palpating the abdomen", "Keep the patient in a Trendelenburg position", "Encourage the patient to perform isometric exercises", "Maintain a high-protein, low-calorie diet"],
+        a: 0, r: "Palpating the abdomen (Unsafe) can trigger a massive release of catecholamines, causing a lethal hypertensive crisis."
+    },
+    {
+        v: "A patient with a C5 spinal cord injury suddenly develops a throbbing headache and a BP of 190/100.",
+        q: "After sitting the patient up, what is the 'Priority Action'?",
+        o: ["Assessing the bladder for distension or a blocked catheter", "Administering a dose of sublingual Nitroglycerin", "Checking the patient's pupils for dilation", "Performing a digital rectal exam for stool impaction"],
+        a: 0, r: "Bladder distension is the most frequent cause of Autonomic Dysreflexia (Safety). Sit up first, then check the bladder."
+    },
+    {
+        v: "A patient with liver failure is receiving Neomycin orally.",
+        q: "What is the 'Therapeutic Rationale' for this antibiotic in hepatic encephalopathy?",
+        o: ["To reduce ammonia-producing bacteria in the gut", "To treat a suspected spontaneous bacterial peritonitis", "To prevent systemic sepsis from gut translocation", "To acidify the colon and trap ammonia"],
+        a: 0, r: "Neomycin (Action) kills the bacteria that break down protein into ammonia, thereby lowering serum ammonia levels."
+    },
+    {
+        v: "A patient is admitted with 'Thyroid Storm'. The nurse notes a temperature of 40.5°C.",
+        q: "Which 'Safety Intervention' is strictly avoided?",
+        o: ["Administration of Aspirin (Salicylates) for the fever", "Using a cooling blanket and ice packs", "Administering IV Beta-blockers", "Giving high-dose Propylthiouracil (PTU)"],
+        a: 0, r: "Aspirin (Unsafe) displaces thyroid hormone from binding proteins, increasing free T3/T4 levels and worsening the crisis."
+    },
+    {
+        v: "A nurse is monitoring a patient post-abdominal surgery. The patient's wound has 'Eviscerated'.",
+        q: "What is the 'Immediate Safety Action'?",
+        o: ["Cover the protruding organs with sterile, saline-soaked gauze", "Attempt to gently push the organs back into the abdomen", "Apply a dry, sterile pressure dressing", "Have the patient cough to clear the airway"],
+        a: 0, r: "Eviscerated organs must stay moist and sterile (Action). Never push them back as it causes trauma and infection."
+    },
+    {
+        v: "A patient with Acute Pancreatitis has a positive 'Cullen’s Sign' (bluish discoloration around the umbilicus).",
+        q: "What does this 'Critical Sign' indicate?",
+        o: ["Intra-abdominal or retroperitoneal hemorrhage", "Acute biliary obstruction", "Development of a pancreatic pseudocyst", "Normal bruising from subcutaneous heparin injections"],
+        a: 0, r: "Cullen’s and Grey Turner’s signs (Safety) indicate severe, necrotizing pancreatitis with internal bleeding."
+    },
+    {
+        v: "A patient is receiving a 'Magnesium Sulfate' infusion for pre-eclampsia. The urine output is 20 mL/hr.",
+        q: "Why is this 'Safety Metric' critical?",
+        o: ["Magnesium is excreted solely by the kidneys; low output leads to toxic accumulation", "Low urine output indicates the patient is developing HELLP syndrome", "The patient needs a higher dose of Magnesium to improve renal blood flow", "This is a normal side effect of Magnesium therapy"],
+        a: 0, r: "Decreased renal clearance (Safety) is the most common cause of Magnesium toxicity; output must be >30 mL/hr."
+    },
+    {
+        v: "A patient with an intracranial pressure (ICP) monitor has a reading of 25 mmHg and a MAP of 60 mmHg.",
+        q: "Calculate the Cerebral Perfusion Pressure (CPP) and determine the risk.",
+        o: ["CPP is 35 mmHg; the patient is at extreme risk for brain ischemia", "CPP is 85 mmHg; the pressure is within a safe range", "CPP is 60 mmHg; the pressure is adequate for perfusion", "CPP is 25 mmHg; the brain is herniating"],
+        a: 0, r: "CPP = MAP - ICP. 60 - 25 = 35. A CPP < 50-60 mmHg (Safety) is insufficient for brain oxygenation."
+    },
+    {
+        v: "A patient with a large pulmonary embolism is receiving Alteplase (tPA).",
+        q: "Which 'Safety Monitoring' is the highest priority?",
+        o: ["Change in mental status or neurological deficits", "Monitoring for a slight increase in heart rate", "Checking the patient's temperature every hour", "Observing for mild oozing at the IV site"],
+        a: 0, r: "Intracranial hemorrhage (Safety) is the most lethal side effect of thrombolytic therapy; LOC changes are the first sign."
+    },
+    {
+        v: "A nurse is caring for a patient with a 'Chest Tube'. There is continuous bubbling in the water-seal chamber.",
+        q: "What is the 'System Inference'?",
+        o: ["There is a persistent air leak in the system or the patient's lung", "The suction is set at the correct therapeutic level", "The lung has fully re-expanded and the tube can be removed", "The water level in the chamber is too low"],
+        a: 0, r: "Continuous bubbling (Safety) indicates a leak that prevents the maintenance of negative pressure in the pleural space."
+    },
+    {
+        v: "A patient with severe burns is in the 'Emergent Phase'. The patient's potassium is 6.2 mEq/L.",
+        q: "What is the 'Pathophysiological Rationale' for this finding?",
+        o: ["Cellular destruction and release of intracellular potassium into the blood", "Acute kidney injury due to hypovolemia", "Excessive administration of IV potassium in the field", "Metabolic alkalosis causing a potassium shift"],
+        a: 0, r: "In major burns (Safety), damaged cells burst and dump potassium into the extracellular space, causing hyperkalemia."
+    },
+    {
+        v: "A patient is 12 hours post-Total Thyroidectomy. The nurse notes the patient's voice is 'extremely hoarse'.",
+        q: "Which 'Safety Risk' is the nurse assessing for?",
+        o: ["Recurrent laryngeal nerve damage", "Development of hypocalcemic tetany", "Infection of the surgical site", "Normal post-intubation irritation"],
+        a: 0, r: "While some hoarseness is normal, persistent or severe hoarseness (Safety) indicates nerve damage that can affect airway patency."
+    },
+    {
+        v: "A patient is receiving 'Amphotericin B' IV for a systemic fungal infection.",
+        q: "Which 'Toxicity Pattern' must the nurse monitor for closely?",
+        o: ["Nephrotoxicity (elevated creatinine) and Hypokalemia", "Hepatotoxicity and Hypernatremia", "Ototoxicity and Hypertension", "Neurotoxicity and Hypercalcemia"],
+        a: 0, r: "Amphotericin B is notoriously 'nephrotoxic' (Safety). Monitoring kidney function and electrolytes is mandatory."
+    },
+    {
+        v: "A patient with a traumatic T4 spinal injury is found with a BP of 70/40 and a HR of 52 bpm.",
+        q: "Which 'Shock Type' is occurring?",
+        o: ["Neurogenic Shock", "Hypovolemic Shock", "Cardiogenic Shock", "Septic Shock"],
+        a: 0, r: "Loss of sympathetic tone below the injury (Safety) causes vasodilation (low BP) and loss of compensatory tachycardia (low HR)."
+    },
+    {
+        v: "A nurse is caring for a patient with 'Addisonian Crisis'.",
+        q: "Which 'Stat Medication' is the priority to stabilize the patient?",
+        o: ["IV Hydrocortisone", "IV Insulin and Dextrose", "Oral Fludrocortisone", "IV Potassium replacement"],
+        a: 0, r: "Addisonian crisis (Safety) is a life-threatening lack of cortisol. Rapid steroid replacement is the only way to restore vascular tone."
+    },
+    {
+        v: "A patient with Acute Renal Failure has a potassium of 7.0 and peaked T-waves.",
+        q: "The nurse administers IV 'Calcium Gluconate'. What is the goal?",
+        o: ["To protect the myocardium from arrhythmias, not to lower potassium", "To force potassium back into the cells", "To increase the excretion of potassium via the kidneys", "To bind potassium in the gastrointestinal tract"],
+        a: 0, r: "Calcium (Action) stabilizes the cardiac membrane (Safety) but does not affect the serum potassium level itself."
+    },
+    {
+        v: "A patient is on a ventilator and the 'Low Pressure' alarm sounds.",
+        q: "The nurse finds the patient has 'Self-Extubated'. What is the 'First Action'?",
+        o: ["Assess the patient's airway and provide oxygen via a bag-valve-mask", "Attempt to re-insert the endotracheal tube immediately", "Call the respiratory therapist to reset the alarm", "Document the incident and notify the supervisor"],
+        a: 0, r: "Safety First: Ensuring the patient can breathe via manual ventilation (Action) is the priority over technical troubleshooting."
+    },
+    {
+        v: "A patient with Chronic Atrial Fibrillation is taking Warfarin. The INR is 1.2.",
+        q: "What is the 'Clinical Interpretation'?",
+        o: ["The INR is sub-therapeutic; the patient is at high risk for a stroke", "The INR is therapeutic; no change is needed", "The INR is too high; the patient is at risk for bleeding", "The medication should be stopped immediately"],
+        a: 0, r: "For Afib, the target INR is 2.0–3.0. 1.2 is ineffective (Safety), making the patient vulnerable to clot formation."
+    },
+    {
+        v: "A patient with 'Guillain-Barré Syndrome' is being monitored on the medical floor.",
+        q: "Which 'Safety Metric' is the best indicator of impending respiratory failure?",
+        o: ["A decrease in Forced Vital Capacity (FVC) to < 15 mL/kg", "The patient reports feeling tired and wanting to sleep", "Oxygen saturation of 92% on room air", "A respiratory rate of 20 breaths per minute"],
+        a: 0, r: "FVC (Safety) measures the strength of the diaphragm; a drop indicates the need for elective intubation before a crisis."
+    },
+    {
+        v: "A patient is admitted with a 'Ruptured Ectopic Pregnancy'.",
+        q: "Which 'Vitals Pattern' indicates a transition to Decompensated Shock?",
+        o: ["Narrowing pulse pressure, tachycardia, and cold skin", "Widening pulse pressure and bradycardia", "Hypotension with a slow, bounding pulse", "Hypertension with rapid, shallow breathing"],
+        a: 0, r: "Narrowing pulse pressure (Safety) is an early sign of shock as the body tries to compensate for blood loss."
+    },
+    {
+        v: "A patient is receiving 'Total Parenteral Nutrition' (TPN) and develops sudden fever and chills.",
+        q: "What is the 'Safety Protocol' for the central line?",
+        o: ["Stop the TPN, hang D10W, and prepare to culture the tip of the catheter", "Increase the rate of TPN to provide more calories for the fever", "Slow the TPN rate and administer IV Acetaminophen", "Flush the line with Heparin to clear any potential clots"],
+        a: 0, r: "TPN lines are high risk for CLABSI (Safety). If infection is suspected, the line must be evaluated and cultured."
+    },
+    {
+        v: "A nurse is caring for a patient post-abdominal aortic aneurysm (AAA) repair.",
+        q: "The nurse notes the patient's bowel sounds are absent and the abdomen is distended.",
+        q: "Which 'Surgical Complication' is suspected?",
+        o: ["Paralytic ileus or bowel ischemia", "Normal post-operative recovery", "Development of an incisional hernia", "Acute viral gastroenteritis"],
+        a: 0, r: "Bowel ischemia (Safety) can occur if the mesenteric arteries are compromised during aortic clamping/surgery."
+    },
+    {
+        v: "A patient with a head injury has a 'Diabetes Insipidus' (DI) diagnosis.",
+        q: "Which 'Lab Profile' is expected?",
+        o: ["Low urine specific gravity and high serum sodium", "High urine specific gravity and low serum sodium", "Low blood glucose and high potassium", "High urine output and low serum osmolarity"],
+        a: 0, r: "DI (Safety) involves a lack of ADH, leading to massive excretion of dilute urine and concentration of blood sodium."
+    },
+    {
+        v: "A nurse is preparing to administer 'Dopamine' at a high 'Pressor' dose (15 mcg/kg/min).",
+        q: "What is the 'Primary Goal' of this dose?",
+        o: ["Systemic vasoconstriction to increase MAP", "Improved renal perfusion and urine output", "Increased myocardial contractility without vasoconstriction", "Slowing the heart rate to improve filling time"],
+        a: 0, r: "High-dose dopamine (Action) acts primarily on alpha-receptors to cause vasoconstriction for shock management."
+    },
+    {
+        v: "A patient with 'SIADH' is being treated for hyponatremia.",
+        q: "Which 'Safety Action' is the priority to prevent fluid overload?",
+        o: ["Strict fluid restriction (e.g., 800-1000 mL/day)", "Encouraging a high-sodium, high-fluid diet", "Administering hypotonic IV fluids (0.45% NS)", "Monitoring for signs of dehydration"],
+        a: 0, r: "SIADH (Safety) is a condition of 'too much water.' Restriction is the primary non-pharmacological treatment."
+    },
+    {
+        v: "A patient is admitted with 'Status Asthmaticus'. The nurse notes 'Silent Chest' on auscultation.",
+        q: "What is the 'Immediate Clinical Priority'?",
+        o: ["Prepare for emergency intubation as this indicates total airway obstruction", "Increase the dose of nebulized Albuterol", "Administer IV Corticosteroids and wait 30 minutes", "Encourage the patient to perform pursed-lip breathing"],
+        a: 0, r: "Silent chest (Safety) means no air is moving at all; it is a pre-terminal sign of respiratory arrest."
+    },
+    {
+        v: "A patient with a hip fracture has a 'Skeletal Traction' in place.",
+        q: "Which 'Safety Rule' must the nurse follow for the weights?",
+        o: ["Weights must hang freely and never touch the floor", "Weights should be removed when the patient is being turned", "Weights should be rested on the bed frame during sleep", "The amount of weight should be adjusted by the nurse based on pain"],
+        a: 0, r: "Traction must be continuous (Safety). If weights touch the floor, the therapeutic effect is lost and the bone is unstable."
+    },
+    {
+        v: "A nurse is caring for a patient with 'Hyperosmolar Hyperglycemic State' (HHS).",
+        q: "Which 'Safety Finding' distinguishes HHS from DKA?",
+        o: ["Absence of significant ketosis and a higher blood glucose (>600)", "Presence of Kussmaul respirations and metabolic acidosis", "Rapid onset of symptoms within 24 hours", "A serum pH of less than 7.2"],
+        a: 0, r: "HHS (Safety) occurs in Type 2 DM with enough insulin to prevent ketosis, but resulting in extreme dehydration and higher glucose."
+    },
+    {
+        v: "A patient is receiving a 'Phenytoin' IV infusion.",
+        q: "Which 'Safety Rule' prevents the 'Purple Glove Syndrome' and precipitation?",
+        o: ["Flush only with Normal Saline and use a large-bore IV", "Mix the medication in D5W for better solubility", "Administer the dose as a rapid IV push over 1 minute", "Use a small peripheral vein in the hand"],
+        a: 0, r: "Phenytoin is highly alkaline and precipitates in D5W (Unsafe). Normal Saline and a large vein are mandatory for safety."
+    },
+    {
+        v: "A patient with a suspected 'Acute MI' has a prescription for Nitroglycerin, Morphine, Oxygen, and Aspirin.",
+        q: "Which medication should the patient receive 'First' to improve long-term survival?",
+        o: ["Aspirin (chewed)", "Nitroglycerin (sublingual)", "Morphine (IV)", "Oxygen (nasal cannula)"],
+        a: 0, r: "Aspirin (Action) prevents further platelet aggregation and has the strongest link to reduced MI mortality (Safety)."
+    },
+    {
+        v: "A patient is admitted with 'Sepsis'. The lactate level is 4.5 mmol/L.",
+        q: "What does an 'Elevated Lactate' indicate in a septic patient?",
+        o: ["Inadequate tissue perfusion and anaerobic metabolism", "Development of acute liver failure", "A normal response to a high-carbohydrate diet", "An increase in oxygen-carrying capacity"],
+        a: 0, r: "Lactate (Safety) is a biomarker of cellular hypoxia. A level > 4 is a critical indicator of septic shock and poor outcomes."
+    },
+    {
+        v: "A nurse is caring for a patient with a 'Jackson-Pratt' drain post-mastectomy.",
+        q: "Which 'Action' maintains the suction of the drain?",
+        o: ["Compressing the bulb after emptying it", "Keeping the bulb at the level of the heart", "Taping the tubing to the patient's skin", "Ensuring the bulb is always half-full"],
+        a: 0, r: "JP drains rely on negative pressure (Action). The bulb must be compressed/flattened to pull fluid out of the wound."
+    },
+    {
+        v: "A patient with a 'C3 Spinal Cord Injury' is being admitted to the ICU.",
+        q: "Which 'Equipment' must be at the bedside immediately?",
+        o: ["Mechanical Ventilator and Ambu-bag", "Incentive Spirometer", "Sequential Compression Devices (SCDs)", "Cardiac Monitor only"],
+        a: 0, r: "Injuries at C3 (Safety) paralyze the diaphragm. The patient cannot breathe independently and requires life support."
+    },
+    {
+        v: "A patient with 'Digoxin' toxicity has a potassium of 5.5.",
+        q: "Which 'Intervention' is most appropriate for a patient with life-threatening Digoxin overdose?",
+        o: ["Administration of Digoxin Immune Fab (DigiBind)", "Giving a dose of oral Kayexalate", "Performing emergency hemodialysis", "Administering Calcium Gluconate IV"],
+        a: 0, r: "DigiBind (Action) is the specific antidote that binds Digoxin. Note: Calcium is avoided in Digoxin toxicity (Safety)."
+    },
+    {
+        v: "A patient is 2 hours post-Liver Transplant and has a sudden increase in abdominal girth and tachycardia.",
+        q: "What is the 'Safety Suspicion'?",
+        o: ["Intra-abdominal hemorrhage", "Normal post-operative fluid shift", "Development of a paralytic ileus", "Acute rejection of the graft"],
+        a: 0, r: "The liver is highly vascular (Safety). Rapid abdominal expansion and shock signs indicate a surgical bleed."
+    },
+    {
+        v: "A nurse is preparing to give a medication through a 'Nasogastric (NG) Tube'.",
+        q: "What is the 'Safety Step' before administration?",
+        o: ["Checking the pH of the aspirate and verifying tube placement", "Administering a bolus of air and listening for a 'whoosh'", "Instilling 50 mL of water to clear the tube", "Ensuring the patient is in a flat, supine position"],
+        a: 0, r: "pH testing and X-ray are the only safe ways to verify placement (Safety) before putting anything into the tube."
+    },
+    {
+        v: "A patient with 'Acute Pancreatitis' is NPO. Why is this 'Dietary Status' maintained?",
+        o: ["To reduce the stimulation of pancreatic enzymes", "To prepare the patient for an emergency surgery", "To prevent the development of paralytic ileus", "To allow the gallbladder to rest"],
+        a: 0, r: "Eating triggers enzyme release, which causes 'auto-digestion' of the pancreas (Safety). NPO status allows the organ to rest."
+    },
+    {
+        v: "A patient is admitted with a 'Pneumothorax' and has a chest tube. The nurse notes 'Bubbling' in the suction control chamber.",
+        q: "What is the 'System Logic'?",
+        o: ["This is a normal finding indicating the suction is working", "There is a massive air leak in the pleural space", "The chest tube has become disconnected", "The water level is too high in the chamber"],
+        a: 0, r: "Bubbling in the suction chamber (Action) is normal; it is the water-seal chamber where bubbling indicates an air leak (Safety)."
+    },
+    {
+        v: "A patient with 'Atrial Fibrillation' is scheduled for 'Synchronized Cardioversion'.",
+        q: "What is the 'Safety Risk' if the patient is not anticoagulated?",
+        o: ["Thromboembolism (Stroke) when the heart returns to sinus rhythm", "Development of Ventricular Fibrillation", "Failure of the shock to convert the rhythm", "Acute renal failure due to low cardiac output"],
+        a: 0, r: "Afib allows blood to pool in the atria (Safety). Converting the heart can launch a clot into the brain."
+    },
+    {
+        v: "A nurse is monitoring a patient with a 'Chest Tube' and notes 150 mL of drainage in 1 hour.",
+        q: "What is the 'Clinical Threshold' for concern?",
+        o: ["Drainage > 100 mL/hr is a sign of active hemorrhage", "Drainage should be at least 200 mL/hr to be effective", "The nurse should clamp the tube to stop the drainage", "This is a normal finding after lung surgery"],
+        a: 0, r: "Output exceeding 100 mL per hour (Safety) is the standard trigger to notify the surgeon of potential bleeding."
+    },
+    {
+        v: "A patient with 'SIRS' (Systemic Inflammatory Response Syndrome) has a temperature of 39°C and a WBC of 15,000.",
+        q: "Which additional finding confirms the transition to 'Sepsis'?",
+        o: ["A documented or suspected source of infection", "A blood pressure of 140/90", "A heart rate of 80 bpm", "A serum lactate of 1.0 mmol/L"],
+        a: 0, r: "Sepsis (Safety) is defined as SIRS plus a proven or strongly suspected infection."
+    },
+    {
+        v: "A nurse is caring for a patient on 'Lisinopril'.",
+        q: "The patient develops a 'Dry, Persistent Cough'. What is the 'Mechanism'?",
+        o: ["Accumulation of Bradykinin in the lungs", "Development of secondary heart failure", "A viral upper respiratory infection", "Irritation from the oral tablet form"],
+        a: 0, r: "ACE inhibitors (Action) block the breakdown of bradykinin, which triggers the characteristic dry cough (Safety)."
+    },
+    {
+        v: "A patient with 'Heart Failure' is prescribed 'Spironolactone'.",
+        q: "Which 'Electrolyte' must the nurse monitor for safety?",
+        o: ["Potassium (Risk of Hyperkalemia)", "Sodium (Risk of Hyponatremia)", "Calcium (Risk of Hypocalcemia)", "Magnesium (Risk of Hypomagnesemia)"],
+        a: 0, r: "Spironolactone is a potassium-sparing diuretic (Safety). Salt substitutes should also be avoided."
+    },
+    {
+        v: "A patient with a 'Fractured Femur' suddenly develops confusion and petechiae on the neck.",
+        q: "What is the 'First Action'?",
+        o: ["Administer high-flow oxygen and notify the provider", "Start an IV of Normal Saline at 150 mL/hr", "Perform a full neurological assessment", "Obtain a Stat Chest X-ray"],
+        a: 0, r: "Fat Embolism (Safety) is a medical emergency. Oxygenation is the first step in stabilizing the patient (Action)."
+    },
+    {
+        v: "A patient is admitted with 'Acute Epiglottitis'.",
+        q: "Which 'Assessment Action' is strictly prohibited?",
+        o: ["Examining the throat with a tongue depressor", "Monitoring the patient's oxygen saturation", "Auscultating the patient's lung sounds", "Encouraging the patient to sit in a tripod position"],
+        a: 0, r: "Stimulating the throat (Unsafe) can cause immediate, total airway spasm and arrest. Only done in the OR."
+    },
+    {
+        v: "A patient is receiving 'Intravenous Insulin' for DKA.",
+        q: "The glucose is now 250 mg/dL. Which 'Safety Change' is made to the IV fluids?",
+        o: ["Add Dextrose to the IV fluids to prevent hypoglycemia/cerebral edema", "Stop the insulin infusion immediately", "Switch the fluids to 3% Hypertonic Saline", "Administer a dose of oral Glucagon"],
+        a: 0, r: "Dextrose (Action) is added to the drip when glucose reaches 250-300 (Safety) to allow for continuous insulin infusion while protecting the brain."
+    },
+    {
+        v: "A patient with 'End-Stage Renal Disease' is scheduled for Hemodialysis.",
+        q: "Which 'Medication Type' is usually held until after the procedure?",
+        o: ["Antihypertensives", "Insulin", "Phosphate binders", "Antibiotics (if scheduled daily)"],
+        a: 0, r: "Dialysis removes many drugs and can cause hypotension; antihypertensives (Safety) are held to prevent severe blood pressure drops."
+    },
+    {
+        v: "A patient with 'Acute Myocardial Infarction' develops a third-degree AV block.",
+        q: "Which 'Emergency Equipment' is the priority?",
+        o: ["External Transcutaneous Pacemaker", "Synchronized Cardioverter", "Incentive Spirometer", "Mechanical Ventilator"],
+        a: 0, r: "Third-degree block (Safety) is a lethal bradyarrhythmia; pacing (Action) is the only way to maintain cardiac output."
+    },
+  {
+        v: "A patient with a traumatic brain injury (TBI) is receiving therapeutic hypothermia. The nurse notes the patient starts shivering.",
+        q: "Why is 'Shivering' a critical safety concern during this therapy?",
+        o: ["It increases metabolic rate and oxygen consumption, spiking ICP", "It indicates the cooling blanket is malfunctioning", "It is a normal compensatory mechanism that should be ignored", "It helps the patient return to a normal temperature faster"],
+        a: 0, r: "Shivering (Safety) generates heat and metabolic waste, which increases intracranial pressure and counteracts the neuroprotective effects of cooling."
+    },
+    {
+        v: "A nurse is caring for a patient with a 'Sengstaken-Blakemore' tube. The patient suddenly develops acute respiratory distress.",
+        q: "What is the 'Priority Life-Saving Action'?",
+        o: ["Cut the tubes with scissors and remove the entire device immediately", "Deflate the gastric balloon first, then the esophageal balloon", "Increase the traction on the tube to stop the bleeding", "Suction the oropharynx and notify the physician"],
+        a: 0, r: "If the tube migrates upward (Safety), it can obstruct the airway. Cutting the tube is the only way to immediately clear the airway."
+    },
+    {
+        v: "A patient with a massive pulmonary embolism is being considered for 'Systemic Thrombolysis'.",
+        q: "Which 'Absolute Contraindication' would prevent this therapy?",
+        o: ["Recent hemorrhagic stroke or active internal bleeding", "A blood pressure of 150/90 mmHg", "Patient is currently taking oral Aspirin", "History of a deep vein thrombosis 2 years ago"],
+        a: 0, r: "Thrombolytics (Action) can cause fatal bleeding in patients with pre-existing vascular brain injuries (Safety)."
+    },
+    {
+        v: "A patient is admitted with 'Thyroid Storm'. The provider orders oral PTU (Propylthiouracil) and Lugol’s solution.",
+        q: "In what 'Sequence' should these medications be given for safety?",
+        o: ["Give PTU at least 1 hour before Lugol’s solution", "Give Lugol’s solution first to block hormone release", "Administer both medications simultaneously", "Wait for the patient's heart rate to drop before giving PTU"],
+        a: 0, r: "PTU must be given first (Action) to block new hormone synthesis; giving iodine (Lugol's) first can provide 'fuel' for more hormone production (Safety)."
+    },
+    {
+        v: "A patient with 'HELLP Syndrome' is receiving Magnesium Sulfate. The nurse notes a 'Widened QRS' and bradycardia.",
+        q: "Which 'Antidote' must be administered immediately?",
+        o: ["Calcium Gluconate", "Protamine Sulfate", "Phanquinone", "Sodium Bicarbonate"],
+        a: 0, r: "Calcium Gluconate (Action) is the direct antagonist for Magnesium toxicity affecting the cardiac system (Safety)."
+    },
+    {
+        v: "A nurse is caring for a patient with a 'Chest Tube' that has 'Total Opacity' in the collection chamber and no fluctuations.",
+        q: "What does this 'Finding' suggest?",
+        o: ["The tube is obstructed by a clot or is kinked", "The lung has fully re-expanded", "The patient has developed a tension pneumothorax", "The suction is set too high"],
+        a: 0, r: "A lack of fluctuation (Safety) in an opaque tube usually means an obstruction, which can lead to rapid accumulation of fluid in the chest."
+    },
+    {
+        v: "A patient is 6 hours post-op after a 'Carotid Endarterectomy' and has a BP of 190/100.",
+        q: "Which 'Cerebral Risk' is the nurse monitoring for?",
+        o: ["Hyperperfusion Syndrome leading to brain edema or hemorrhage", "Acute ischemic stroke from a low flow state", "Development of a carotid artery aneurysm", "Infection of the surgical graft"],
+        a: 0, r: "High BP after carotid repair (Safety) forces blood into a brain that has lost its autoregulation, potentially causing a 'blowout' bleed."
+    },
+    {
+        v: "A patient with 'Acute Respiratory Failure' is on a ventilator with a high PEEP setting (15 cm H2O).",
+        q: "Which 'Hemodynamic Side Effect' is the nurse most concerned about?",
+        o: ["Decreased cardiac output due to increased intrathoracic pressure", "Increased venous return to the right atrium", "Severe hypertension and tachycardia", "Acute renal failure from fluid overload"],
+        a: 0, r: "High PEEP (Safety) compresses the heart and great vessels, reducing preload and dropping cardiac output (Action)."
+    },
+    {
+        v: "A patient is admitted with 'Sepsis' and a MAP of 55 mmHg despite a 30 mL/kg fluid bolus.",
+        q: "Which 'Vasopressor' is the first-line choice for Septic Shock?",
+        o: ["Norepinephrine (Levophed)", "Dopamine", "Epinephrine", "Phenylephrine"],
+        a: 0, r: "Norepinephrine (Action) is the gold standard for septic shock as it provides potent vasoconstriction with less tachycardia than dopamine (Safety)."
+    },
+    {
+        v: "A patient with 'Diabetes Insipidus' is receiving 'Vasopressin'.",
+        q: "Which 'Clinical Outcome' indicates the medication is effective?",
+        o: ["Decreased urine output and increased urine specific gravity", "Increased urine output and decreased blood pressure", "Increased serum sodium and decreased thirst", "Decreased serum glucose and increased potassium"],
+        a: 0, r: "Vasopressin/ADH (Action) tells the kidneys to retain water, leading to more concentrated urine (Safety)."
+    },
+    {
+        v: "A nurse is caring for a patient with 'Acute Pancreatitis' who develops 'Trousseau’s Sign' (carpal spasm with BP cuff).",
+        q: "Which 'Electrolyte Crisis' is occurring?",
+        o: ["Hypocalcemia", "Hyperkalemia", "Hyponatremia", "Hypomagnesemia"],
+        a: 0, r: "Pancreatitis causes fat necrosis that 'binds' calcium; low calcium (Safety) leads to neuromuscular irritability/tetany."
+    },
+    {
+        v: "A patient with a 'Tracheostomy' has 'Subcutaneous Emphysema' (crackling feeling) around the stoma and neck.",
+        q: "What is the 'Immediate Nursing Interpretation'?",
+        o: ["Air is leaking into the tissues, possibly from tube displacement", "This is a normal finding in the first 48 hours", "The patient has developed a secondary skin infection", "The tracheostomy ties are too tight"],
+        a: 0, r: "Sub-Q air (Safety) indicates the airway is not sealed or the tube has created a false tract, a major safety risk."
+    },
+    {
+        v: "A patient is receiving 'Intravenous Insulin' for HHS (Hyperosmolar Hyperglycemic State).",
+        q: "When the glucose reaches 300 mg/dL, why is Dextrose added to the IV fluids?",
+        o: ["To prevent a rapid drop in osmolarity that causes cerebral edema", "To provide calories for the patient who is NPO", "To stop the insulin from working too quickly", "To treat a potential secondary ketoacidosis"],
+        a: 0, r: "Dropping glucose too fast (Safety) pulls water into the brain cells; Dextrose (Action) slows the osmotic shift."
+    },
+    {
+        v: "A patient with 'Chronic Renal Failure' has a potassium of 6.8 and is awaiting dialysis.",
+        q: "The nurse administers 'Regular Insulin and D50' IV. What is the goal?",
+        o: ["To shift potassium from the extracellular fluid into the cells", "To increase the excretion of potassium in the urine", "To stabilize the cardiac membrane directly", "To bind potassium in the gut for excretion"],
+        a: 0, r: "Insulin (Action) acts as a 'key' to move potassium into the cells, temporarily lowering serum levels (Safety)."
+    },
+    {
+        v: "A patient with 'Myasthenia Gravis' is scheduled for a 'Thymectomy'.",
+        q: "Which 'Safety Medication' must be given exactly on time post-operatively?",
+        o: ["Pyridostigmine (Mestinon)", "Methylprednisolone", "Morphine Sulfate", "Heparin"],
+        a: 0, r: "Mestinon (Action) maintains muscle strength for breathing and swallowing; a late dose can lead to a Myasthenic Crisis (Safety)."
+    },
+    {
+        v: "A patient with a 'C-Spine Injury' is being log-rolled by the nursing team.",
+        q: "Who is the 'Leader' of the move who coordinates the timing?",
+        o: ["The person at the head of the bed holding the patient's neck", "The strongest nurse on the team", "The primary physician in the room", "The respiratory therapist"],
+        a: 0, r: "Safety First: The person stabilizing the head/neck (Action) controls the move to ensure the spine remains aligned."
+    },
+    {
+        v: "A patient with 'Acute Pericarditis' has a BP of 90/60, JVD, and muffled heart sounds.",
+        q: "What is the 'Medical Emergency' name for this triad?",
+        o: ["Cardiac Tamponade (Beck's Triad)", "Cushing's Triad", "Virchow's Triad", "Whipple's Triad"],
+        a: 0, r: "Beck's Triad (Safety) indicates the heart is being compressed by fluid, requiring immediate drainage."
+    },
+    {
+        v: "A nurse is monitoring a patient on 'Nitroprusside' for 3 days. The patient is now confused and has a mousy breath odor.",
+        q: "Which 'Toxic Lab' should be drawn?",
+        o: ["Thiocyanate level", "Serum Lactate", "Ammonia level", "Digoxin level"],
+        a: 0, r: "Cyanide/Thiocyanate toxicity (Safety) is a major risk with prolonged Nitroprusside use."
+    },
+    {
+        v: "A patient with 'Status Epilepticus' is not responding to Benzodiazepines.",
+        q: "Which 'Third-Line' intervention is most likely to be used next?",
+        o: ["Propofol infusion or Phenobarbital", "IV Magnesium Sulfate", "Oral Valproic Acid", "A dose of IV Atropine"],
+        a: 0, r: "Refractory status (Safety) requires deep sedation or general anesthesia (Action) to stop the electrical storm in the brain."
+    },
+    {
+        v: "A patient is admitted with 'Guillain-Barré Syndrome'. The weakness has reached the level of the umbilicus.",
+        q: "What is the 'Priority Bedside Assessment'?",
+        o: ["Forced Vital Capacity (FVC) and Peak Flow", "Deep tendon reflexes in the arms", "Bowel sounds and abdominal girth", "Patient's ability to wiggle the toes"],
+        a: 0, r: "GBS (Safety) is an ascending paralysis. If it reaches the umbilicus, the diaphragm (breathing) is the next risk."
+    }  
+];
+
+function renderQuiz() {
+    const mount = document.getElementById('quiz-mount');
+    mount.innerHTML = questions.map((q, i) => `
+        <div class="q-card">
+            <div class="vignette">${i+1}. ${q.v}</div>
+            <label class="question">${q.q}</label>
+            ${q.o.map((opt, j) => `
+                <label class="opt">
+                    <input type="radio" name="q${i}" value="${j}"> ${opt}
+                </label>
+            `).join('')}
+        </div>
+    `).join('');
+}
+
+function analyzePerformance() {
+    const candidateName = document.getElementById('candidate').value || "ANONYMOUS";
+    let score = 0;
+    let report = "";
+
+    questions.forEach((q, i) => {
+        const selected = document.querySelector(`input[name="q${i}"]:checked`);
+        const userVal = selected ? parseInt(selected.value) : null;
+        const isCorrect = userVal === q.a;
+        if(isCorrect) score++;
+
+        report += `
+            <div class="result-row">
+                <strong>Item ${i+1}:</strong> ${isCorrect ? '<span class="pass-marker">[DETECTION SUCCESS]</span>' : '<span class="fail-marker">[SAFETY TRAP TRIGGERED]</span>'}
+                <p style="margin:5px 0"><em>Situation: ${q.v}</em></p>
+                <div class="rationale"><strong>Rationale:</strong> ${q.r}</div>
+            </div>`;
+    });
+
+    document.getElementById('meta-data').innerHTML = `
+        CANDIDATE: ${candidateName.toUpperCase()}<br>
+        FINAL SCORE: ${score} / 100<br>
+        STATUS: ${score >= 60 ? 'ELIGIBLE' : 'FAILURE'}<br>
+        DATE: ${new Date().toLocaleString()}
+    `;
+    
+    document.getElementById('analysis-results').innerHTML = report;
+    document.getElementById('exam-view').style.display = "none";
+    document.getElementById('transcript').style.display = "block";
+    window.scrollTo(0,0);
+}
+
+renderQuiz();
+</script>
+
+</body>
+</html>
